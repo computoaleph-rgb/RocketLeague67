@@ -1,9 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Mini Soccer JS - Ganador</title>
+<style>
+body {
+  text-align: center;
+  background: #111;
+  color: white;
+  margin: 0;
+  font-family: Arial, sans-serif;
+}
+canvas {
+  background: linear-gradient(#0a5, #063);
+  border: 2px solid #fff;
+  display: block;
+  margin: 20px auto;
+}
+p { margin-top: 0; }
+</style>
+</head>
+<body>
+
 <canvas id="gameCanvas" width="800" height="400"></canvas>
-<p>
-Jugador 1: WASD | Jugador 2: Flechas
-</p>
+<p>Jugador 1: WASD | Jugador 2: Flechas</p>
 
 <script>
+// Canvas y contexto
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -23,26 +46,23 @@ const goalHeight = 120;
 const goalTop = canvas.height / 2 - goalHeight / 2;
 const goalBottom = canvas.height / 2 + goalHeight / 2;
 
-// Mensaje de gol
+// Mensajes
 let goalMessage = "";
 let goalTimer = 0;
+let gameOver = false;
 
-// Controles
+// Controles usando e.code
 const keys = {};
-document.addEventListener("keydown", e => keys[e.key] = true);
-document.addEventListener("keyup", e => keys[e.key] = false);
+document.addEventListener("keydown", e => keys[e.code] = true);
+document.addEventListener("keyup", e => keys[e.code] = false);
 
 // Movimiento tipo coche
 function moveCar(p, controls) {
   const accel = 0.2;
   const turnSpeed = 0.05;
   const maxSpeed = 5;
-
-  // girar
   if (keys[controls.left]) p.angle -= turnSpeed;
   if (keys[controls.right]) p.angle += turnSpeed;
-
-  // avanzar / retroceder
   if (keys[controls.up]) {
     p.vx += Math.cos(p.angle) * accel;
     p.vy += Math.sin(p.angle) * accel;
@@ -51,19 +71,12 @@ function moveCar(p, controls) {
     p.vx -= Math.cos(p.angle) * accel;
     p.vy -= Math.sin(p.angle) * accel;
   }
-
-  // limitar velocidad
   p.vx = Math.max(-maxSpeed, Math.min(maxSpeed, p.vx));
   p.vy = Math.max(-maxSpeed, Math.min(maxSpeed, p.vy));
-
   p.x += p.vx;
   p.y += p.vy;
-
-  // fricción
   p.vx *= 0.96;
   p.vy *= 0.96;
-
-  // límites
   p.x = Math.max(0, Math.min(canvas.width, p.x));
   p.y = Math.max(0, Math.min(canvas.height, p.y));
 }
@@ -73,7 +86,6 @@ function collide(p) {
   const dx = ball.x - p.x;
   const dy = ball.y - p.y;
   const dist = Math.hypot(dx, dy);
-
   if (dist < 20) {
     const force = 0.5;
     ball.vx += dx * force;
@@ -81,61 +93,46 @@ function collide(p) {
   }
 }
 
-// Reset
+// Reset posiciones
 function reset() {
-  ball.x = 400;
-  ball.y = 200;
-  ball.vx = 0;
-  ball.vy = 0;
-
+  ball.x = 400; ball.y = 200; ball.vx = 0; ball.vy = 0;
   p1.x = 100; p1.y = 200; p1.angle = 0;
   p2.x = 700; p2.y = 200; p2.angle = Math.PI;
 }
 
 // Update
 function update() {
-  moveCar(p1, { up: "w", down: "s", left: "a", right: "d" });
-  moveCar(p2, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" });
+  if (gameOver) return; // detener si ya hay ganador
 
+  moveCar(p1, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
+  moveCar(p2, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" });
   collide(p1);
   collide(p2);
 
-  // pelota
+  // Pelota
   ball.x += ball.vx;
   ball.y += ball.vy;
   ball.vx *= 0.99;
   ball.vy *= 0.99;
-
-  // rebote vertical
   if (ball.y - ball.r < 0 || ball.y + ball.r > canvas.height) ball.vy *= -1;
 
-  // goles
+  // Goles
   if (ball.x - ball.r < 0) {
     if (ball.y > goalTop && ball.y < goalBottom) {
-      score2++;
-      goalMessage = "GOOOL 🔴";
-      goalTimer = 60; // frames para mostrar
-      reset();
-    } else {
-      ball.vx *= -1;
-      ball.x = ball.r;
-    }
+      score2++; goalMessage = "GOOOL 🔴"; goalTimer = 60; reset();
+    } else { ball.vx *= -1; ball.x = ball.r; }
   }
-
   if (ball.x + ball.r > canvas.width) {
     if (ball.y > goalTop && ball.y < goalBottom) {
-      score1++;
-      goalMessage = "GOOOL 🔵";
-      goalTimer = 60;
-      reset();
-    } else {
-      ball.vx *= -1;
-      ball.x = canvas.width - ball.r;
-    }
+      score1++; goalMessage = "GOOOL 🔵"; goalTimer = 60; reset();
+    } else { ball.vx *= -1; ball.x = canvas.width - ball.r; }
   }
 
-  if (goalTimer > 0) goalTimer--;
-  else goalMessage = "";
+  // Revisar ganador
+  if (score1 >= 5) { gameOver = true; goalMessage = "¡GANA EL EQUIPO 🔵!"; }
+  if (score2 >= 5) { gameOver = true; goalMessage = "¡GANA EL EQUIPO 🔴!"; }
+
+  if (goalTimer > 0) goalTimer--; else if (!gameOver) goalMessage = "";
 }
 
 // Dibujar carrito
@@ -143,13 +140,10 @@ function drawCar(p) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.angle);
-
   ctx.fillStyle = p.color;
   ctx.fillRect(-12, -6, 24, 12);
-
   ctx.fillStyle = "white";
   ctx.fillRect(8, -4, 4, 8);
-
   ctx.restore();
 }
 
@@ -157,91 +151,61 @@ function drawCar(p) {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // 🌱 Césped
+  // Césped
   for (let i = 0; i < canvas.width; i += 40) {
     ctx.fillStyle = i % 80 === 0 ? "#0a5" : "#0c7";
     ctx.fillRect(i, 0, 40, canvas.height);
   }
 
-  // luces suaves
-  for (let i = 0; i < canvas.width; i += 80) {
-    ctx.fillStyle = "rgba(255,255,255,0.05)";
-    ctx.fillRect(i, 0, 40, canvas.height);
-  }
-
-  // línea central
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 2;
+  // Línea central y círculo
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(canvas.width / 2, 0);
-  ctx.lineTo(canvas.width / 2, canvas.height);
+  ctx.moveTo(canvas.width/2, 0);
+  ctx.lineTo(canvas.width/2, canvas.height);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(canvas.width/2, canvas.height/2, 60, 0, Math.PI*2);
   ctx.stroke();
 
-  // círculo central
-  ctx.beginPath();
-  ctx.arc(canvas.width / 2, canvas.height / 2, 60, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // arcos
+  // Arcos
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, goalTop, 10, goalHeight);
   ctx.strokeRect(0, goalTop, 20, goalHeight);
+  ctx.fillRect(canvas.width-10, goalTop, 10, goalHeight);
+  ctx.strokeRect(canvas.width-20, goalTop, 20, goalHeight);
 
-  ctx.fillRect(canvas.width - 10, goalTop, 10, goalHeight);
-  ctx.strokeRect(canvas.width - 20, goalTop, 20, goalHeight);
+  // Carros
+  drawCar(p1); drawCar(p2);
 
-  // carros
-  drawCar(p1);
-  drawCar(p2);
-
-  // pelota con brillo
-  const gradient = ctx.createRadialGradient(
-    ball.x - 3, ball.y - 3, 2,
-    ball.x, ball.y, ball.r
-  );
-  gradient.addColorStop(0, "#fff");
-  gradient.addColorStop(1, "#aaa");
+  // Pelota con brillo
+  const gradient = ctx.createRadialGradient(ball.x-3, ball.y-3, 2, ball.x, ball.y, ball.r);
+  gradient.addColorStop(0, "#fff"); gradient.addColorStop(1, "#aaa");
   ctx.fillStyle = gradient;
   ctx.beginPath();
-  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
   ctx.fill();
 
-  // marcador
+  // Marcador
   ctx.fillStyle = "white";
   ctx.font = "24px Arial";
-  ctx.fillText(score1 + " - " + score2, canvas.width / 2 - 30, 30);
+  ctx.fillText(score1 + " - " + score2, canvas.width/2 - 30, 30);
 
-  // mensaje de gol
+  // Mensaje
   if (goalMessage) {
     ctx.font = "40px Arial";
-    ctx.fillStyle = "yellow";
-    ctx.fillText(goalMessage, canvas.width / 2 - 80, canvas.height / 2);
+    ctx.fillStyle = gameOver ? (score1 >= 5 ? "blue" : "red") : "yellow";
+    ctx.fillText(goalMessage, canvas.width/2 - 150, canvas.height/2);
   }
 
-  // bordes
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(0, 0, canvas.width, canvas.height);
+  // Bordes
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+  ctx.strokeRect(0,0,canvas.width,canvas.height);
 }
 
 // Loop
-function gameLoop() {
-  update();
-  draw();
-  requestAnimationFrame(gameLoop);
-}
-
+function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
 gameLoop();
 </script>
 
-<style>
-body {
-  text-align: center;
-  background: #111;
-  color: white;
-}
-canvas {
-  background: linear-gradient(#0a5, #063);
-  border: 2px solid #fff;
-}
-</style>
+</body>
+</html>
